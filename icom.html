@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="I.COM — Artificial Intelligence by INDRIVENT. Self-contained backend connector and diagnostics interface for I.COM CORE.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https: http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none';">
+  <title>I.COM — INDRIVENT Connector</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0e0e12;
+      --surface-elevated: #17171d;
+      --surface-pill: #232329;
+      --border: #272730;
+      --text: #f4f4f6;
+      --text-muted: #9ca3af;
+      --accent: #7c3aed;
+      --accent-soft: rgba(124, 58, 237, 0.16);
+      --accent-border: rgba(124, 58, 237, 0.48);
+      --on-accent: #ffffff;
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --err: #ef4444;
+      --err-soft: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      min-height: 44px;
+      min-width: 44px;
+      transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .app {
+      display: flex;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* Sidebar Drawer */
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      z-index: 40;
+    }
+
+    .drawer-backdrop.open {
+      display: block;
+    }
+
+    .sidebar {
+      width: 296px;
+      max-width: 86vw;
+      background: #070709;
+      border-inline-end: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      gap: 12px;
+      z-index: 50;
+      flex-shrink: 0;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 4px 0 8px;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+
+    .sidebar-nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 500;
+      text-align: start;
+      border: 1px solid transparent;
+    }
+
+    .sidebar-nav-btn:hover {
+      background: var(--surface-elevated);
+    }
+
+    .sidebar-nav-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--text);
+    }
+
+    .new-chat-pill {
+      width: 100%;
+      background: #ffffff;
+      color: #000000;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 4px 0;
+    }
+
+    .sidebar-section-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 6px 8px 2px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .conversation-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 80px;
+    }
+
+    .conv-item {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      text-align: start;
+      border: 1px solid transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .conv-item:hover {
+      background: var(--surface-elevated);
+    }
+
+    .conv-item.active {
+      background: var(--surface-pill);
+      border-color: var(--accent-border);
+    }
+
+    .conv-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .conv-preview {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .settings-pill {
+      background: var(--surface-pill);
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    /* Main Column */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--bg);
+    }
+
+    .topbar {
+      height: 60px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .topbar-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-elevated);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 600;
+      min-height: 36px;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-pill.connected {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: var(--ok-soft);
+      color: #dcfce7;
+    }
+    .status-pill.connected .status-dot { background: var(--ok); }
+
+    .status-pill.degraded {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: var(--warn-soft);
+      color: #fef3c7;
+    }
+    .status-pill.degraded .status-dot { background: var(--warn); }
+
+    .status-pill.error {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: var(--err-soft);
+      color: #fee2e2;
+    }
+    .status-pill.error .status-dot { background: var(--err); }
+
+    /* Views */
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* Chat View */
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .chat-container {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .welcome-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 12px;
+      gap: 20px;
+    }
+
+    .welcome-screen h1 {
+      margin: 0;
+      font-size: clamp(24px, 5vw, 34px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .welcome-sub {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
+      max-width: 460px;
+      line-height: 1.5;
+    }
+
+    .chips-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      max-width: 520px;
+    }
+
+    .chip-btn {
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      color: var(--text);
+    }
+
+    .chip-btn:hover {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+    }
+
+    .msg-row {
+      display: flex;
+      width: 100%;
+    }
+
+    .msg-row.user {
+      justify-content: flex-end;
+    }
+
+    .msg-row.assistant {
+      justify-content: flex-start;
+    }
+
+    .msg-bubble {
+      max-width: min(86%, 640px);
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 14.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .msg-row.user .msg-bubble {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .msg-copy-btn {
+      min-height: 28px;
+      min-width: 28px;
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .msg-copy-btn:hover {
+      color: var(--text);
+      border-color: var(--accent-border);
+    }
+
+    .banner {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 auto 10px;
+      width: 100%;
+      max-width: 780px;
+    }
+
+    .banner.show { display: flex; }
+    .banner.error { background: var(--err-soft); border-color: rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .banner.warn { background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .banner.ok { background: var(--ok-soft); border-color: rgba(34, 197, 94, 0.45); color: #bbf7d0; }
+
+    /* Composer */
+    .composer-wrap {
+      padding: 8px 16px max(14px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .composer {
+      width: 100%;
+      max-width: 780px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .composer:focus-within {
+      border-color: var(--accent-border);
+    }
+
+    .composer textarea {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      min-height: 44px;
+      max-height: 150px;
+      font-size: 15px;
+      line-height: 1.45;
+      padding: 4px;
+    }
+
+    .composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .composer-toggles {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toggle-pill {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: var(--surface);
+    }
+
+    .toggle-pill.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+
+    .send-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--on-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    .send-btn.stop {
+      background: var(--err);
+    }
+
+    .disclaimer {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Settings & Diagnostics Panel */
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 16px 36px;
+    }
+
+    .panel-container {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13.5px;
+    }
+
+    .btn-secondary {
+      background: var(--surface-pill);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13.5px;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent-border);
+    }
+
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+
+    .diag-cell {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .diag-key {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .diag-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .diag-val.ok { color: var(--ok); }
+    .diag-val.warn { color: var(--warn); }
+    .diag-val.err { color: var(--err); }
+
+    .accent-dots {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .accent-dot {
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      min-height: 34px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+    }
+
+    .accent-dot.selected {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .note-box {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      line-height: 1.5;
+    }
+
+    .env-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--warn-soft);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    @media (max-width: 820px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        inset-inline-start: 0;
+        transform: translateX(-105%);
+        transition: transform 0.2s ease;
+      }
+
+      [dir="rtl"] .sidebar {
+        transform: translateX(105%);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+    }
+
+    @media (min-width: 821px) {
+      .mobile-menu-btn {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="drawerBackdrop" class="drawer-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="I.COM Navigation">
+      <div class="sidebar-brand">
+        <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <path d="M12 18L32 6L52 18L44 26L32 19L24 24V40L32 45L44 38L52 46L32 58L12 46V18Z" fill="#7c3aed" stroke="#c4b5fd" stroke-width="2.5"/>
+          <rect x="16" y="20" width="7" height="24" rx="2" fill="#a78bfa"/>
+        </svg>
+        <span>I.COM</span>
+      </div>
+
+      <button id="navChatBtn" class="sidebar-nav-btn active" type="button">Chat</button>
+      <button id="navDiagBtn" class="sidebar-nav-btn" type="button">Backend &amp; Diagnostics</button>
+      <button id="newChatBtn" class="new-chat-pill" type="button">+ New Chat</button>
+
+      <div class="sidebar-section-label">Conversations</div>
+      <div id="conversationList" class="conversation-list">
+        <div class="note-box" id="convEmptyNote">Connect to I.COM CORE and sign in to load saved conversations.</div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="refreshConvsBtn" class="sidebar-nav-btn" type="button">Refresh History</button>
+        <button id="navSettingsBtn" class="sidebar-nav-btn settings-pill" type="button">Connection Settings</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuBtn" class="icon-btn mobile-menu-btn" type="button" aria-label="Open menu">&#9776;</button>
+          <div class="topbar-title">
+            <svg width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <path d="M12 18L32 6L52 18L44 26L32 19L24 24V40L32 45L44 38L52 46L32 58L12 46V18Z" fill="var(--accent)" stroke="#ddd6fe" stroke-width="2.5"/>
+              <rect x="16" y="20" width="7" height="24" rx="2" fill="#c4b5fd"/>
+            </svg>
+            <span>I.COM</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button id="topStatusPill" class="status-pill" type="button" title="Open Connection Diagnostics">
+            <span class="status-dot"></span>
+            <span id="topStatusText">Not Configured</span>
+          </button>
+          <button id="topNewChatBtn" class="icon-btn" type="button" aria-label="New conversation">&#9998;</button>
+        </div>
+      </header>
+
+      <!-- CHAT VIEW -->
+      <section id="chatView" class="view active" aria-label="I.COM Chat">
+        <div id="chatScroll" class="chat-scroll">
+          <div id="chatContainer" class="chat-container">
+            <div id="welcomeScreen" class="welcome-screen">
+              <svg width="54" height="54" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <path d="M12 18L32 6L52 18L44 26L32 19L24 24V40L32 45L44 38L52 46L32 58L12 46V18Z" fill="var(--accent)" stroke="#ddd6fe" stroke-width="2"/>
+                <rect x="16" y="20" width="7" height="24" rx="2" fill="#e9d5ff"/>
+              </svg>
+              <h1>What can I help with?</h1>
+              <p class="welcome-sub">I.COM — Artificial Intelligence by INDRIVENT. Connect to your I.COM CORE backend in Settings to chat and sync conversations.</p>
+              <div class="chips-grid">
+                <button class="chip-btn" type="button" data-prompt="Explain how I.COM CORE protects user conversations.">Security overview</button>
+                <button class="chip-btn" type="button" data-prompt="Help me plan a clean Android Kotlin feature architecture.">Plan architecture</button>
+                <button class="chip-btn" type="button" data-prompt="Summarize the key differences between streaming and standard chat APIs.">Summary</button>
+                <button class="chip-btn" type="button" data-prompt="Give me practical advice on debugging slow API responses.">Get advice</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="chatBanner" class="banner" role="alert">
+          <span id="chatBannerText"></span>
+          <button id="chatBannerClose" type="button" style="min-height:28px;min-width:28px;padding:0 6px;">&times;</button>
+        </div>
+
+        <div class="composer-wrap">
+          <div class="composer">
+            <textarea id="messageInput" rows="1" placeholder="Message I.COM" aria-label="Message I.COM"></textarea>
+            <div class="composer-bar">
+              <div class="composer-toggles">
+                <button id="streamToggle" class="toggle-pill active" type="button" aria-pressed="true">Stream</button>
+                <button id="reasonToggle" class="toggle-pill" type="button" aria-pressed="false">Reason</button>
+              </div>
+              <button id="sendBtn" class="send-btn" type="button" aria-label="Send message">&uarr;</button>
+            </div>
+          </div>
+          <div class="disclaimer">I.COM by INDRIVENT &bull; Requires a live I.COM CORE backend connection. No simulated AI responses.</div>
+        </div>
+      </section>
+
+      <!-- SETTINGS & DIAGNOSTICS VIEW -->
+      <section id="diagView" class="view" aria-label="Backend Connection and Diagnostics">
+        <div class="panel-scroll">
+          <div class="panel-container">
+            <div id="diagBanner" class="banner" role="alert">
+              <span id="diagBannerText"></span>
+              <button id="diagBannerClose" type="button" style="min-height:28px;min-width:28px;padding:0 6px;">&times;</button>
+            </div>
+
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <h2>Backend Connection (I.COM CORE)</h2>
+                <span id="envModeBadge" class="env-badge">Not Configured</span>
+              </div>
+              <p>Enter your real deployed Render HTTPS URL (or <code>http://127.0.0.1:8080</code> for local development). No production URL is hardcoded, and PostgreSQL/Supabase credentials remain strictly server-side.</p>
+
+              <div>
+                <label class="field-label" for="backendUrlInput">I.COM CORE Backend URL</label>
+                <input id="backendUrlInput" class="text-input" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-service.onrender.com (leave blank until deployed)">
+              </div>
+
+              <div class="btn-row">
+                <button id="saveConfigBtn" class="btn-primary" type="button">Save Configuration</button>
+                <button id="testConnBtn" class="btn-secondary" type="button">Test Connection (/health)</button>
+                <button id="clearUrlBtn" class="btn-secondary" type="button">Clear URL</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>Connection Diagnostics</h2>
+              <div class="diag-grid">
+                <div class="diag-cell">
+                  <span class="diag-key">Reachability</span>
+                  <span id="diagReachability" class="diag-val">Not tested</span>
+                </div>
+                <div class="diag-cell">
+                  <span class="diag-key">Health Status</span>
+                  <span id="diagHealth" class="diag-val">—</span>
+                </div>
+                <div class="diag-cell">
+                  <span class="diag-key">HTTP Status</span>
+                  <span id="diagHttpStatus" class="diag-val">—</span>
+                </div>
+                <div class="diag-cell">
+                  <span class="diag-key">Response Latency</span>
+                  <span id="diagLatency" class="diag-val">—</span>
+                </div>
+                <div class="diag-cell">
+                  <span class="diag-key">Database (Server)</span>
+                  <span id="diagDb" class="diag-val">—</span>
+                </div>
+                <div class="diag-cell">
+                  <span class="diag-key">AI Engine (Server)</span>
+                  <span id="diagAi" class="diag-val">—</span>
+                </div>
+                <div class="diag-cell">
+                  <span class="diag-key">Authentication</span>
+                  <span id="diagAuth" class="diag-val">Not signed in</span>
+                </div>
+                <div class="diag-cell">
+                  <span class="diag-key">Last Successful Check</span>
+                  <span id="diagLastSuccess" class="diag-val">Never</span>
+                </div>
+              </div>
+              <div class="note-box" id="diagLastError">Last error: None</div>
+            </div>
+
+            <div class="card">
+              <h2>INDRIVENT Session (In-Memory Only)</h2>
+              <p>Sign in to authenticate protected API endpoints (<code>/api/v1/chat</code>, <code>/api/v1/chat/stream</code>, <code>/api/v1/conversations</code>). Session tokens remain strictly in page memory and are cleared when you sign out or close the tab.</p>
+
+              <div class="two-col">
+                <div>
+                  <label class="field-label" for="authIdentifier">Username or INDRIVENT ID</label>
+                  <input id="authIdentifier" class="text-input" type="text" autocomplete="username" placeholder="username or INDR-XXXX">
+                </div>
+                <div>
+                  <label class="field-label" for="authPassword">Password</label>
+                  <input id="authPassword" class="text-input" type="password" autocomplete="current-password" placeholder="Enter password">
+                </div>
+              </div>
+
+              <div class="btn-row">
+                <button id="loginBtn" class="btn-primary" type="button">Sign In</button>
+                <button id="verifyAuthBtn" class="btn-secondary" type="button">Check Session</button>
+                <button id="logoutBtn" class="btn-secondary" type="button" disabled>Sign Out</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>Display &amp; Connected Routes</h2>
+              <div class="two-col">
+                <div>
+                  <label class="field-label" for="langSelect">Direction / Language</label>
+                  <select id="langSelect" class="text-input">
+                    <option value="en">English (LTR)</option>
+                    <option value="ar">العربية (RTL)</option>
+                    <option value="fr">Français (LTR)</option>
+                  </select>
+                </div>
+                <div>
+                  <span class="field-label">Accent Color (Black Background Preserved)</span>
+                  <div id="accentDots" class="accent-dots"></div>
+                </div>
+              </div>
+              <div class="note-box">
+                Endpoints used: <code>GET /health</code> &bull; <code>POST /api/v1/auth/login</code> &bull; <code>POST /api/v1/auth/logout</code> &bull; <code>GET /api/v1/account/profile</code> &bull; <code>POST /api/v1/chat</code> &bull; <code>POST /api/v1/chat/stream</code> &bull; <code>GET /api/v1/conversations</code> &bull; <code>GET /api/v1/conversations/:id</code>.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "icom_connector_public_cfg_v1";
+      const ACCENTS = [
+        { id: "purple", value: "#7c3aed", soft: "rgba(124, 58, 237, 0.16)", border: "rgba(124, 58, 237, 0.48)", on: "#ffffff" },
+        { id: "blue", value: "#2563eb", soft: "rgba(37, 99, 235, 0.16)", border: "rgba(37, 99, 235, 0.48)", on: "#ffffff" },
+        { id: "indigo", value: "#4f46e5", soft: "rgba(79, 70, 229, 0.16)", border: "rgba(79, 70, 229, 0.48)", on: "#ffffff" },
+        { id: "pink", value: "#db2777", soft: "rgba(219, 39, 119, 0.16)", border: "rgba(219, 39, 119, 0.48)", on: "#ffffff" },
+        { id: "red", value: "#dc2626", soft: "rgba(220, 38, 38, 0.16)", border: "rgba(220, 38, 38, 0.48)", on: "#ffffff" },
+        { id: "orange", value: "#ea580c", soft: "rgba(234, 88, 12, 0.16)", border: "rgba(234, 88, 12, 0.48)", on: "#ffffff" },
+        { id: "green", value: "#16a34a", soft: "rgba(22, 163, 74, 0.16)", border: "rgba(22, 163, 74, 0.48)", on: "#ffffff" },
+        { id: "white", value: "#f4f4f5", soft: "rgba(244, 244, 245, 0.14)", border: "rgba(244, 244, 245, 0.44)", on: "#000000" }
+      ];
+
+      // Strictly in-memory session state (auth token is never persisted to web storage)
+      const state = {
+        backendUrl: "",
+        accentId: "purple",
+        lang: "en",
+        streamEnabled: true,
+        reasonEnabled: false,
+        authToken: "",
+        userDisplayName: "",
+        conversationId: null,
+        messages: [],
+        conversations: [],
+        activeAbort: null,
+        isGenerating: false,
+        lastHealthOk: false,
+        lastSuccessAt: null,
+        lastError: null
+      };
+
+      const el = {
+        sidebar: document.getElementById("sidebar"),
+        drawerBackdrop: document.getElementById("drawerBackdrop"),
+        menuBtn: document.getElementById("menuBtn"),
+        navChatBtn: document.getElementById("navChatBtn"),
+        navDiagBtn: document.getElementById("navDiagBtn"),
+        navSettingsBtn: document.getElementById("navSettingsBtn"),
+        newChatBtn: document.getElementById("newChatBtn"),
+        topNewChatBtn: document.getElementById("topNewChatBtn"),
+        refreshConvsBtn: document.getElementById("refreshConvsBtn"),
+        conversationList: document.getElementById("conversationList"),
+        chatView: document.getElementById("chatView"),
+        diagView: document.getElementById("diagView"),
+        topStatusPill: document.getElementById("topStatusPill"),
+        topStatusText: document.getElementById("topStatusText"),
+        chatScroll: document.getElementById("chatScroll"),
+        chatContainer: document.getElementById("chatContainer"),
+        welcomeScreen: document.getElementById("welcomeScreen"),
+        chatBanner: document.getElementById("chatBanner"),
+        chatBannerText: document.getElementById("chatBannerText"),
+        chatBannerClose: document.getElementById("chatBannerClose"),
+        diagBanner: document.getElementById("diagBanner"),
+        diagBannerText: document.getElementById("diagBannerText"),
+        diagBannerClose: document.getElementById("diagBannerClose"),
+        messageInput: document.getElementById("messageInput"),
+        streamToggle: document.getElementById("streamToggle"),
+        reasonToggle: document.getElementById("reasonToggle"),
+        sendBtn: document.getElementById("sendBtn"),
+        backendUrlInput: document.getElementById("backendUrlInput"),
+        saveConfigBtn: document.getElementById("saveConfigBtn"),
+        testConnBtn: document.getElementById("testConnBtn"),
+        clearUrlBtn: document.getElementById("clearUrlBtn"),
+        envModeBadge: document.getElementById("envModeBadge"),
+        diagReachability: document.getElementById("diagReachability"),
+        diagHealth: document.getElementById("diagHealth"),
+        diagHttpStatus: document.getElementById("diagHttpStatus"),
+        diagLatency: document.getElementById("diagLatency"),
+        diagDb: document.getElementById("diagDb"),
+        diagAi: document.getElementById("diagAi"),
+        diagAuth: document.getElementById("diagAuth"),
+        diagLastSuccess: document.getElementById("diagLastSuccess"),
+        diagLastError: document.getElementById("diagLastError"),
+        authIdentifier: document.getElementById("authIdentifier"),
+        authPassword: document.getElementById("authPassword"),
+        loginBtn: document.getElementById("loginBtn"),
+        verifyAuthBtn: document.getElementById("verifyAuthBtn"),
+        logoutBtn: document.getElementById("logoutBtn"),
+        langSelect: document.getElementById("langSelect"),
+        accentDots: document.getElementById("accentDots")
+      };
+
+      function safeReadPublicConfig() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.backendUrl === "string") {
+            const check = validateBackendUrl(parsed.backendUrl);
+            if (check.valid) state.backendUrl = check.normalized;
+          }
+          if (typeof parsed.accentId === "string" && ACCENTS.some((a) => a.id === parsed.accentId)) {
+            state.accentId = parsed.accentId;
+          }
+          if (parsed.lang === "en" || parsed.lang === "ar" || parsed.lang === "fr") {
+            state.lang = parsed.lang;
+          }
+          if (typeof parsed.streamEnabled === "boolean") {
+            state.streamEnabled = parsed.streamEnabled;
+          }
+        } catch (_err) {
+          // Ignore unavailable storage gracefully.
+        }
+      }
+
+      function safeSavePublicConfig() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            backendUrl: state.backendUrl,
+            accentId: state.accentId,
+            lang: state.lang,
+            streamEnabled: state.streamEnabled
+          }));
+        } catch (_err) {
+          // Ignore unavailable storage gracefully.
+        }
+      }
+
+      function validateBackendUrl(rawInput) {
+        const trimmed = (rawInput || "").trim();
+        if (!trimmed) {
+          return { valid: true, normalized: "", mode: "unconfigured" };
+        }
+        let parsed;
+        try {
+          parsed = new URL(trimmed);
+        } catch (_err) {
+          return { valid: false, error: "Invalid URL format. Example: https://your-service.onrender.com" };
+        }
+        if (parsed.username || parsed.password) {
+          return { valid: false, error: "Do not embed credentials inside the backend URL." };
+        }
+        if (parsed.search || parsed.hash) {
+          return { valid: false, error: "Backend base URL must not include query strings or fragments." };
+        }
+        const host = parsed.hostname.toLowerCase();
+        const isLocalDev = host === "127.0.0.1" || host === "localhost";
+        if (parsed.protocol === "https:") {
+          return { valid: true, normalized: parsed.origin + parsed.pathname.replace(/\/+$/, ""), mode: isLocalDev ? "development" : "production" };
+        }
+        if (parsed.protocol === "http:" && isLocalDev) {
+          return { valid: true, normalized: parsed.origin + parsed.pathname.replace(/\/+$/, ""), mode: "development" };
+        }
+        return { valid: false, error: "HTTPS is required for non-local backend URLs (HTTP allowed only for localhost/127.0.0.1)." };
+      }
+
+      function showBanner(target, message, kind) {
+        const bar = target === "diag" ? el.diagBanner : el.chatBanner;
+        const txt = target === "diag" ? el.diagBannerText : el.chatBannerText;
+        bar.className = "banner show " + (kind || "");
+        txt.textContent = message;
+      }
+
+      function hideBanner(target) {
+        const bar = target === "diag" ? el.diagBanner : el.chatBanner;
+        bar.className = "banner";
+      }
+
+      function applyAccent(id) {
+        const chosen = ACCENTS.find((a) => a.id === id) || ACCENTS[0];
+        state.accentId = chosen.id;
+        const root = document.documentElement.style;
+        root.setProperty("--accent", chosen.value);
+        root.setProperty("--accent-soft", chosen.soft);
+        root.setProperty("--accent-border", chosen.border);
+        root.setProperty("--on-accent", chosen.on);
+        Array.from(el.accentDots.children).forEach((btn) => {
+          btn.classList.toggle("selected", btn.getAttribute("data-accent") === chosen.id);
+        });
+      }
+
+      function applyLanguage(lang) {
+        state.lang = lang;
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        el.langSelect.value = lang;
+      }
+
+      function setTopStatus(label, cssKind) {
+        el.topStatusText.textContent = label;
+        el.topStatusPill.className = "status-pill" + (cssKind ? " " + cssKind : "");
+      }
+
+      function updateEnvBadge() {
+        const check = validateBackendUrl(state.backendUrl);
+        if (!state.backendUrl) {
+          el.envModeBadge.textContent = "Not Configured";
+          if (!state.lastHealthOk) setTopStatus("Not Configured", "");
+          return;
+        }
+        if (check.valid && check.mode === "development") {
+          el.envModeBadge.textContent = "Development (Local)";
+        } else {
+          el.envModeBadge.textContent = "Production (HTTPS)";
+        }
+      }
+
+      function updateAuthUi() {
+        if (state.authToken) {
+          el.diagAuth.textContent = state.userDisplayName ? "Signed in (" + state.userDisplayName + ")" : "Token active (in memory)";
+          el.diagAuth.className = "diag-val ok";
+          el.logoutBtn.disabled = false;
+        } else {
+          el.diagAuth.textContent = "Not signed in";
+          el.diagAuth.className = "diag-val";
+          el.logoutBtn.disabled = true;
+        }
+      }
+
+      function switchView(viewName) {
+        const isChat = viewName === "chat";
+        el.chatView.classList.toggle("active", isChat);
+        el.diagView.classList.toggle("active", !isChat);
+        el.navChatBtn.classList.toggle("active", isChat);
+        el.navDiagBtn.classList.toggle("active", !isChat);
+        closeDrawer();
+      }
+
+      function closeDrawer() {
+        el.sidebar.classList.remove("open");
+        el.drawerBackdrop.classList.remove("open");
+      }
+
+      function renderMessages() {
+        while (el.chatContainer.firstChild) {
+          el.chatContainer.removeChild(el.chatContainer.firstChild);
+        }
+        if (state.messages.length === 0) {
+          el.chatContainer.appendChild(el.welcomeScreen);
+          return;
+        }
+        for (const msg of state.messages) {
+          const row = document.createElement("div");
+          row.className = "msg-row " + (msg.role === "user" ? "user" : "assistant");
+
+          const bubble = document.createElement("div");
+          bubble.className = "msg-bubble";
+
+          const meta = document.createElement("div");
+          meta.className = "msg-meta";
+          const roleLabel = document.createElement("span");
+          roleLabel.textContent = msg.role === "user" ? "You" : "I.COM";
+          meta.appendChild(roleLabel);
+
+          if (msg.content) {
+            const copyBtn = document.createElement("button");
+            copyBtn.type = "button";
+            copyBtn.className = "msg-copy-btn";
+            copyBtn.textContent = "Copy";
+            copyBtn.addEventListener("click", function () {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(msg.content).then(function () {
+                  copyBtn.textContent = "Copied";
+                  setTimeout(function () { copyBtn.textContent = "Copy"; }, 1200);
+                }).catch(function () {});
+              }
+            });
+            meta.appendChild(copyBtn);
+          }
+
+          const body = document.createElement("div");
+          body.textContent = msg.content || (msg.streaming ? "…" : "");
+
+          bubble.appendChild(meta);
+          bubble.appendChild(body);
+          row.appendChild(bubble);
+          el.chatContainer.appendChild(row);
+        }
+        el.chatScroll.scrollTop = el.chatScroll.scrollHeight;
+      }
+
+      function renderConversations() {
+        while (el.conversationList.firstChild) {
+          el.conversationList.removeChild(el.conversationList.firstChild);
+        }
+        if (state.conversations.length === 0) {
+          const note = document.createElement("div");
+          note.className = "note-box";
+          note.textContent = state.authToken
+            ? "No saved conversations yet."
+            : "Connect to I.COM CORE and sign in to load saved conversations.";
+          el.conversationList.appendChild(note);
+          return;
+        }
+        for (const conv of state.conversations) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "conv-item" + (conv.id === state.conversationId ? " active" : "");
+
+          const title = document.createElement("span");
+          title.className = "conv-title";
+          title.textContent = conv.title || "New Chat";
+
+          const preview = document.createElement("span");
+          preview.className = "conv-preview";
+          preview.textContent = conv.lastMessagePreview || "No messages yet";
+
+          btn.appendChild(title);
+          btn.appendChild(preview);
+          btn.addEventListener("click", function () {
+            loadConversation(conv.id);
+          });
+          el.conversationList.appendChild(btn);
+        }
+      }
+
+      function setDiagError(message) {
+        state.lastError = message || null;
+        el.diagLastError.textContent = "Last error: " + (message || "None");
+      }
+
+      async function fetchWithTimeout(url, options, timeoutMs) {
+        const controller = new AbortController();
+        const timer = setTimeout(function () {
+          controller.abort();
+        }, timeoutMs || 10000);
+        try {
+          return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      function formatHttpError(status, jsonBody) {
+        if (jsonBody && jsonBody.error && typeof jsonBody.error.message === "string") {
+          return "HTTP " + status + ": " + jsonBody.error.message;
+        }
+        return "HTTP " + status + " error from backend.";
+      }
+
+      async function testConnection() {
+        hideBanner("diag");
+        const check = validateBackendUrl(el.backendUrlInput.value);
+        if (!check.valid) {
+          showBanner("diag", check.error, "error");
+          setDiagError(check.error);
+          return false;
+        }
+        if (!check.normalized) {
+          state.lastHealthOk = false;
+          el.diagReachability.textContent = "Not configured";
+          el.diagReachability.className = "diag-val warn";
+          el.diagHealth.textContent = "—";
+          el.diagHttpStatus.textContent = "—";
+          el.diagLatency.textContent = "—";
+          el.diagDb.textContent = "—";
+          el.diagAi.textContent = "—";
+          setTopStatus("Not Configured", "");
+          showBanner("diag", "Enter your Render backend HTTPS URL (or local 127.0.0.1 URL) first.", "warn");
+          return false;
+        }
+
+        el.testConnBtn.disabled = true;
+        setTopStatus("Connecting…", "");
+        const started = performance.now();
+
+        try {
+          const response = await fetchWithTimeout(check.normalized + "/health", { method: "GET" }, 10000);
+          const latencyMs = Math.round(performance.now() - started);
+          el.diagHttpStatus.textContent = String(response.status);
+          el.diagLatency.textContent = latencyMs + " ms";
+
+          let data = {};
+          try {
+            data = await response.json();
+          } catch (_err) {
+            data = {};
+          }
+
+          if (!response.ok) {
+            state.lastHealthOk = false;
+            el.diagReachability.textContent = "Reachable (Unhealthy)";
+            el.diagReachability.className = "diag-val err";
+            el.diagHealth.textContent = typeof data.status === "string" ? data.status : "unhealthy";
+            el.diagHealth.className = "diag-val err";
+            el.diagDb.textContent = data.checks && data.checks.database ? data.checks.database : "unavailable";
+            el.diagAi.textContent = data.checks && data.checks.assistant ? data.checks.assistant : "unknown";
+            setTopStatus("Unavailable", "error");
+            const msg = formatHttpError(response.status, data);
+            setDiagError(msg);
+            showBanner("diag", msg, "error");
+            return false;
+          }
+
+          state.lastHealthOk = true;
+          state.lastSuccessAt = new Date().toLocaleString();
+          el.diagReachability.textContent = "Reachable";
+          el.diagReachability.className = "diag-val ok";
+          const healthStatus = typeof data.status === "string" ? data.status : "unknown";
+          el.diagHealth.textContent = healthStatus;
+          el.diagHealth.className = healthStatus === "healthy" ? "diag-val ok" : "diag-val warn";
+          el.diagDb.textContent = data.checks && data.checks.database ? data.checks.database : "unknown";
+          el.diagAi.textContent = data.checks && data.checks.assistant ? data.checks.assistant : "unknown";
+          el.diagLastSuccess.textContent = state.lastSuccessAt;
+          setDiagError(null);
+
+          if (healthStatus === "healthy") {
+            setTopStatus("Connected", "connected");
+            showBanner("diag", "Connected to I.COM CORE (" + latencyMs + " ms).", "ok");
+          } else {
+            setTopStatus("Degraded", "degraded");
+            showBanner("diag", "Backend reachable, but AI provider is not configured on the server yet.", "warn");
+          }
+          return true;
+        } catch (err) {
+          state.lastHealthOk = false;
+          const isTimeout = err && err.name === "AbortError";
+          const msg = isTimeout
+            ? "Connection timed out after 10 seconds."
+            : "Unable to reach backend (check URL, HTTPS, server status, and CORS_ALLOWED_ORIGINS).";
+          el.diagReachability.textContent = "Unreachable";
+          el.diagReachability.className = "diag-val err";
+          el.diagHealth.textContent = "unreachable";
+          el.diagHealth.className = "diag-val err";
+          el.diagHttpStatus.textContent = "—";
+          el.diagLatency.textContent = "—";
+          setTopStatus("Unreachable", "error");
+          setDiagError(msg);
+          showBanner("diag", msg, "error");
+          return false;
+        } finally {
+          el.testConnBtn.disabled = false;
+        }
+      }
+
+      function saveConfiguration() {
+        hideBanner("diag");
+        const check = validateBackendUrl(el.backendUrlInput.value);
+        if (!check.valid) {
+          showBanner("diag", check.error, "error");
+          setDiagError(check.error);
+          return;
+        }
+        state.backendUrl = check.normalized;
+        state.lastHealthOk = false;
+        safeSavePublicConfig();
+        updateEnvBadge();
+        showBanner(
+          "diag",
+          state.backendUrl ? "Configuration saved. Click Test Connection to verify /health." : "Backend URL cleared.",
+          "ok"
+        );
+      }
+
+      async function handleLogin() {
+        hideBanner("diag");
+        if (!state.backendUrl) {
+          showBanner("diag", "Configure and save your I.COM CORE backend URL first.", "warn");
+          return;
+        }
+        const identifier = el.authIdentifier.value.trim();
+        const password = el.authPassword.value;
+        if (identifier.length < 3 || password.length < 1) {
+          showBanner("diag", "Enter your username (or INDRIVENT ID) and password.", "warn");
+          return;
+        }
+        el.loginBtn.disabled = true;
+        try {
+          const response = await fetchWithTimeout(state.backendUrl + "/api/v1/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ identifier: identifier, password: password })
+          }, 12000);
+          const json = await response.json().catch(function () { return {}; });
+          if (!response.ok || !json.data || !json.data.token) {
+            const msg = formatHttpError(response.status, json);
+            setDiagError(msg);
+            showBanner("diag", msg, "error");
+            return;
+          }
+          state.authToken = json.data.token;
+          state.userDisplayName = json.data.user && json.data.user.firstName ? json.data.user.firstName : identifier;
+          el.authPassword.value = "";
+          updateAuthUi();
+          setDiagError(null);
+          showBanner("diag", "Signed in. Session held in memory only.", "ok");
+          await loadConversations();
+        } catch (_err) {
+          const msg = "Sign-in request failed. Confirm backend availability and CORS settings.";
+          setDiagError(msg);
+          showBanner("diag", msg, "error");
+        } finally {
+          el.loginBtn.disabled = false;
+        }
+      }
+
+      async function verifySession() {
+        if (!state.backendUrl || !state.authToken) {
+          updateAuthUi();
+          return;
+        }
+        try {
+          const response = await fetchWithTimeout(state.backendUrl + "/api/v1/account/profile", {
+            method: "GET",
+            headers: { Authorization: "Bearer " + state.authToken }
+          }, 10000);
+          const json = await response.json().catch(function () { return {}; });
+          if (!response.ok) {
+            state.authToken = "";
+            state.userDisplayName = "";
+            updateAuthUi();
+            showBanner("diag", formatHttpError(response.status, json), "warn");
+            return;
+          }
+          state.userDisplayName = json.data && json.data.firstName ? json.data.firstName : state.userDisplayName;
+          updateAuthUi();
+          showBanner("diag", "Authenticated session verified.", "ok");
+        } catch (_err) {
+          showBanner("diag", "Could not verify session right now.", "error");
+        }
+      }
+
+      async function handleLogout() {
+        const tokenToRevoke = state.authToken;
+        state.authToken = "";
+        state.userDisplayName = "";
+        state.conversations = [];
+        updateAuthUi();
+        renderConversations();
+        if (state.backendUrl && tokenToRevoke) {
+          try {
+            await fetchWithTimeout(state.backendUrl + "/api/v1/auth/logout", {
+              method: "POST",
+              headers: { Authorization: "Bearer " + tokenToRevoke }
+            }, 8000);
+          } catch (_err) {
+            // Local session cleared regardless.
+          }
+        }
+        showBanner("diag", "Signed out and cleared in-memory session.", "ok");
+      }
+
+      async function loadConversations() {
+        if (!state.backendUrl || !state.authToken) {
+          renderConversations();
+          return;
+        }
+        try {
+          const response = await fetchWithTimeout(state.backendUrl + "/api/v1/conversations?limit=30", {
+            method: "GET",
+            headers: { Authorization: "Bearer " + state.authToken }
+          }, 10000);
+          const json = await response.json().catch(function () { return {}; });
+          if (!response.ok) {
+            if (response.status === 401) {
+              state.authToken = "";
+              state.userDisplayName = "";
+              updateAuthUi();
+            }
+            showBanner("chat", formatHttpError(response.status, json), "error");
+            return;
+          }
+          state.conversations = json.data && Array.isArray(json.data.items) ? json.data.items : [];
+          renderConversations();
+        } catch (_err) {
+          showBanner("chat", "Unable to load conversations from backend.", "error");
+        }
+      }
+
+      async function loadConversation(id) {
+        if (!state.backendUrl || !state.authToken) return;
+        try {
+          const response = await fetchWithTimeout(
+            state.backendUrl + "/api/v1/conversations/" + encodeURIComponent(id),
+            {
+              method: "GET",
+              headers: { Authorization: "Bearer " + state.authToken }
+            },
+            10000
+          );
+          const json = await response.json().catch(function () { return {}; });
+          if (!response.ok || !json.data) {
+            showBanner("chat", formatHttpError(response.status, json), "error");
+            return;
+          }
+          state.conversationId = id;
+          state.messages = Array.isArray(json.data.messages)
+            ? json.data.messages.map(function (m) {
+                return { role: m.role === "ASSISTANT" ? "assistant" : "user", content: m.content || "" };
+              })
+            : [];
+          renderConversations();
+          renderMessages();
+          switchView("chat");
+        } catch (_err) {
+          showBanner("chat", "Failed to load conversation messages.", "error");
+        }
+      }
+
+      function startNewChat() {
+        if (state.activeAbort) {
+          state.activeAbort.abort();
+        }
+        state.conversationId = null;
+        state.messages = [];
+        renderConversations();
+        renderMessages();
+        hideBanner("chat");
+        switchView("chat");
+        el.messageInput.focus();
+      }
+
+      function setGenerating(active) {
+        state.isGenerating = active;
+        if (active) {
+          el.sendBtn.textContent = "■";
+          el.sendBtn.classList.add("stop");
+          el.sendBtn.setAttribute("aria-label", "Stop generation");
+        } else {
+          el.sendBtn.textContent = "↑";
+          el.sendBtn.classList.remove("stop");
+          el.sendBtn.setAttribute("aria-label", "Send message");
+        }
+      }
+
+      async function sendMessage() {
+        if (state.isGenerating) {
+          if (state.activeAbort) state.activeAbort.abort();
+          return;
+        }
+        hideBanner("chat");
+        const text = el.messageInput.value.trim();
+        if (!text) return;
+
+        if (!state.backendUrl) {
+          showBanner("chat", "Configure your I.COM CORE backend URL in Connection Settings first.", "warn");
+          return;
+        }
+        if (!state.authToken) {
+          showBanner("chat", "Sign in under Connection Settings to send authenticated chat requests.", "warn");
+          return;
+        }
+
+        const clientMsgId = "web_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+        state.messages.push({ role: "user", content: text });
+        const assistantMsg = { role: "assistant", content: "", streaming: state.streamEnabled };
+        state.messages.push(assistantMsg);
+        el.messageInput.value = "";
+        el.messageInput.style.height = "auto";
+        renderMessages();
+
+        const controller = new AbortController();
+        state.activeAbort = controller;
+        setGenerating(true);
+
+        const bodyPayload = {
+          message: text,
+          clientMsgId: clientMsgId,
+          reasonMode: state.reasonEnabled
+        };
+        if (state.conversationId) {
+          bodyPayload.conversationId = state.conversationId;
+        }
+
+        try {
+          if (state.streamEnabled) {
+            await sendStreaming(bodyPayload, assistantMsg, controller.signal);
+          } else {
+            await sendStandard(bodyPayload, assistantMsg, controller.signal);
+          }
+          await loadConversations();
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            assistantMsg.streaming = false;
+            if (!assistantMsg.content) assistantMsg.content = "[Stopped]";
+            renderMessages();
+          } else {
+            const msg = err && err.message ? err.message : "Request failed.";
+            if (!assistantMsg.content) state.messages.pop();
+            assistantMsg.streaming = false;
+            renderMessages();
+            setDiagError(msg);
+            showBanner("chat", msg, "error");
+          }
+        } finally {
+          state.activeAbort = null;
+          setGenerating(false);
+        }
+      }
+
+      async function sendStandard(payload, assistantMsg, signal) {
+        const response = await fetch(state.backendUrl + "/api/v1/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + state.authToken
+          },
+          body: JSON.stringify(payload),
+          signal: signal
+        });
+        const json = await response.json().catch(function () { return {}; });
+        if (!response.ok || !json.data) {
+          if (response.status === 401) {
+            state.authToken = "";
+            updateAuthUi();
+          }
+          throw new Error(formatHttpError(response.status, json));
+        }
+        state.conversationId = json.data.conversationId || state.conversationId;
+        assistantMsg.streaming = false;
+        assistantMsg.content = json.data.assistantMessage && json.data.assistantMessage.content
+          ? json.data.assistantMessage.content
+          : "";
+        renderMessages();
+        if (json.data.entitlement && json.data.entitlement.nearLimitWarning) {
+          showBanner("chat", "Approaching your 24-hour Free usage limit.", "warn");
+        }
+      }
+
+      async function sendStreaming(payload, assistantMsg, signal) {
+        const response = await fetch(state.backendUrl + "/api/v1/chat/stream", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + state.authToken
+          },
+          body: JSON.stringify(payload),
+          signal: signal
+        });
+
+        if (!response.ok || !response.body) {
+          const errJson = await response.json().catch(function () { return {}; });
+          if (response.status === 401) {
+            state.authToken = "";
+            updateAuthUi();
+          }
+          throw new Error(formatHttpError(response.status, errJson));
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let currentEvent = "message";
+
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          buffer += decoder.decode(chunk.value, { stream: true });
+
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line) {
+              currentEvent = "message";
+              continue;
+            }
+            if (line.startsWith("event:")) {
+              currentEvent = line.slice(6).trim();
+              continue;
+            }
+            if (!line.startsWith("data:")) continue;
+            const rawData = line.slice(5).trim();
+            let parsed;
+            try {
+              parsed = JSON.parse(rawData);
+            } catch (_err) {
+              continue;
+            }
+            if (currentEvent === "meta" && parsed.conversationId) {
+              state.conversationId = parsed.conversationId;
+            } else if (currentEvent === "delta" && typeof parsed.text === "string") {
+              assistantMsg.content += parsed.text;
+              renderMessages();
+            } else if (currentEvent === "error") {
+              throw new Error(parsed.message || "Streaming failed.");
+            } else if (currentEvent === "done") {
+              if (parsed.conversationId) state.conversationId = parsed.conversationId;
+              if (parsed.entitlement && parsed.entitlement.nearLimitWarning) {
+                showBanner("chat", "Approaching your 24-hour Free usage limit.", "warn");
+              }
+            }
+          }
+        }
+        assistantMsg.streaming = false;
+        renderMessages();
+      }
+
+      // Build accent selector buttons safely
+      for (const accent of ACCENTS) {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "accent-dot";
+        dot.setAttribute("data-accent", accent.id);
+        dot.setAttribute("aria-label", "Select " + accent.id + " accent");
+        dot.style.background = accent.value;
+        dot.addEventListener("click", function () {
+          applyAccent(accent.id);
+          safeSavePublicConfig();
+        });
+        el.accentDots.appendChild(dot);
+      }
+
+      // Bind events
+      el.menuBtn.addEventListener("click", function () {
+        el.sidebar.classList.add("open");
+        el.drawerBackdrop.classList.add("open");
+      });
+      el.drawerBackdrop.addEventListener("click", closeDrawer);
+      el.navChatBtn.addEventListener("click", function () { switchView("chat"); });
+      el.navDiagBtn.addEventListener("click", function () { switchView("diag"); });
+      el.navSettingsBtn.addEventListener("click", function () { switchView("diag"); });
+      el.topStatusPill.addEventListener("click", function () { switchView("diag"); });
+      el.newChatBtn.addEventListener("click", startNewChat);
+      el.topNewChatBtn.addEventListener("click", startNewChat);
+      el.refreshConvsBtn.addEventListener("click", function () { loadConversations(); });
+      el.saveConfigBtn.addEventListener("click", saveConfiguration);
+      el.testConnBtn.addEventListener("click", testConnection);
+      el.clearUrlBtn.addEventListener("click", function () {
+        el.backendUrlInput.value = "";
+        saveConfiguration();
+        testConnection();
+      });
+      el.loginBtn.addEventListener("click", handleLogin);
+      el.verifyAuthBtn.addEventListener("click", verifySession);
+      el.logoutBtn.addEventListener("click", handleLogout);
+      el.sendBtn.addEventListener("click", sendMessage);
+      el.chatBannerClose.addEventListener("click", function () { hideBanner("chat"); });
+      el.diagBannerClose.addEventListener("click", function () { hideBanner("diag"); });
+
+      el.streamToggle.addEventListener("click", function () {
+        state.streamEnabled = !state.streamEnabled;
+        el.streamToggle.classList.toggle("active", state.streamEnabled);
+        el.streamToggle.setAttribute("aria-pressed", String(state.streamEnabled));
+        safeSavePublicConfig();
+      });
+
+      el.reasonToggle.addEventListener("click", function () {
+        state.reasonEnabled = !state.reasonEnabled;
+        el.reasonToggle.classList.toggle("active", state.reasonEnabled);
+        el.reasonToggle.setAttribute("aria-pressed", String(state.reasonEnabled));
+      });
+
+      el.langSelect.addEventListener("change", function () {
+        applyLanguage(el.langSelect.value);
+        safeSavePublicConfig();
+      });
+
+      el.messageInput.addEventListener("input", function () {
+        el.messageInput.style.height = "auto";
+        el.messageInput.style.height = Math.min(el.messageInput.scrollHeight, 150) + "px";
+      });
+
+      el.messageInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" && !ev.shiftKey) {
+          ev.preventDefault();
+          sendMessage();
+        }
+      });
+
+      document.querySelectorAll(".chip-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          el.messageInput.value = btn.getAttribute("data-prompt") || "";
+          el.messageInput.focus();
+        });
+      });
+
+      // Initialize state
+      safeReadPublicConfig();
+      applyAccent(state.accentId);
+      applyLanguage(state.lang);
+      el.backendUrlInput.value = state.backendUrl;
+      el.streamToggle.classList.toggle("active", state.streamEnabled);
+      el.streamToggle.setAttribute("aria-pressed", String(state.streamEnabled));
+      updateEnvBadge();
+      updateAuthUi();
+      renderConversations();
+      renderMessages();
+    })();
+  </script>
+</body>
+</html>
